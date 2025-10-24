@@ -4,10 +4,11 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Matei_Alessia_Lab2.Data;
 using Matei_Alessia_Lab2.Models;
 using System.Linq;
+using Matei_Alessia_Lab2.Models;
 
 namespace Matei_Alessia_Lab2.Pages.Books
 {
-    public class CreateModel : PageModel
+    public class CreateModel : BookCategoriesPageModel
     {
         private readonly Matei_Alessia_Lab2Context _context;
 
@@ -29,12 +30,12 @@ namespace Matei_Alessia_Lab2.Pages.Books
                 })
                 .ToList();
 
-            var publishers = _context.Publisher.ToList();
-
-            Console.WriteLine($"Autori în DB: {authors.Count}, Edituri în DB: {publishers.Count}");
-
             ViewData["AuthorID"] = new SelectList(authors, "ID", "FullName");
-            ViewData["PublisherID"] = new SelectList(publishers, "ID", "PublisherName");
+            ViewData["PublisherID"] = new SelectList(_context.Publisher, "ID", "PublisherName");
+
+            var book = new Book();
+            book.BookCategories = new List<BookCategory>();
+            PopulateAssignedCategoryData(_context, book);
 
             return Page();
         }
@@ -42,18 +43,32 @@ namespace Matei_Alessia_Lab2.Pages.Books
 
 
 
-        public async Task<IActionResult> OnPostAsync()
+        public async Task<IActionResult> OnPostAsync(string[] selectedCategories)
         {
-            if (!ModelState.IsValid)
+            var newBook = new Book();
+
+            if (selectedCategories != null)
             {
-                ViewData["AuthorID"] = new SelectList(_context.Author.ToList(), "ID", "FullName", Book.AuthorID);
-                ViewData["PublisherID"] = new SelectList(_context.Publisher.ToList(), "ID", "PublisherName", Book.PublisherID);
-                return Page();
+                newBook.BookCategories = new List<BookCategory>();
+                foreach (var cat in selectedCategories)
+                {
+                    var catToAdd = new BookCategory
+                    {
+                        CategoryID = int.Parse(cat)
+                    };
+                    newBook.BookCategories.Add(catToAdd);
+                }
             }
+
+            Book.BookCategories = newBook.BookCategories;
 
             _context.Book.Add(Book);
             await _context.SaveChangesAsync();
+
             return RedirectToPage("./Index");
         }
+
+
+
     }
 }

@@ -5,10 +5,11 @@ using Microsoft.EntityFrameworkCore;
 using Matei_Alessia_Lab2.Data;
 using Matei_Alessia_Lab2.Models;
 using System.Linq;
+using Matei_Alessia_Lab2.Pages.Books; 
 
 namespace Matei_Alessia_Lab2.Pages.Books
 {
-    public class EditModel : PageModel
+    public class EditModel : BookCategoriesPageModel
     {
         private readonly Matei_Alessia_Lab2Context _context;
 
@@ -26,23 +27,29 @@ namespace Matei_Alessia_Lab2.Pages.Books
                 return NotFound();
 
             Book = await _context.Book
-                        .Include(b => b.Publisher)
-                        .Include(b => b.Author)
-                        .FirstOrDefaultAsync(m => m.ID == id);
+                .Include(b => b.Publisher)
+                .Include(b => b.Author)
+                .Include(b => b.BookCategories).ThenInclude(b => b.Category)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.ID == id);
 
             if (Book == null)
                 return NotFound();
 
-           
-            var authors = _context.Author
+            PopulateAssignedCategoryData(_context, Book);
+
+            var authors = await _context.Author
                 .Select(a => new
                 {
                     ID = a.ID,
                     FullName = a.FirstName + " " + a.LastName
                 })
-                .ToList();
+                .AsNoTracking()
+                .ToListAsync();
 
-            var publishers = _context.Publisher.ToList();
+            var publishers = await _context.Publisher
+                .AsNoTracking()
+                .ToListAsync();
 
             ViewData["AuthorID"] = new SelectList(authors, "ID", "FullName", Book.AuthorID);
             ViewData["PublisherID"] = new SelectList(publishers, "ID", "PublisherName", Book.PublisherID);
@@ -50,20 +57,55 @@ namespace Matei_Alessia_Lab2.Pages.Books
             return Page();
         }
 
-
-        public async Task<IActionResult> OnPostAsync()
+        public async Task<IActionResult> OnPostAsync(int? id, string[] selectedCategories)
         {
-            if (!ModelState.IsValid)
+            if (id == null)
+                return NotFound();
+
+            var bookToUpdate = await _context.Book
+                .Include(i => i.Publisher)
+                .Include(b => b.Author)
+                .Include(i => i.BookCategories)
+                    .ThenInclude(i => i.Category)
+                .FirstOrDefaultAsync(s => s.ID == id);
+
+            if (bookToUpdate == null)
+                return NotFound();
+
+            if (await TryUpdateModelAsync<Book>(
+                bookToUpdate,
+                "Book",
+                i => i.Title, i => i.AuthorID,
+                i => i.Price, i => i.PublishingDate, i => i.PublisherID))
             {
-                ViewData["AuthorID"] = new SelectList(_context.Author.ToList(), "ID", "FullName", Book.AuthorID);
-                ViewData["PublisherID"] = new SelectList(_context.Publisher.ToList(), "ID", "PublisherName", Book.PublisherID);
-                return Page();
+                UpdateBookCategories(_context, selectedCategories, bookToUpdate);
+                await _context.SaveChangesAsync();
+                return RedirectToPage("./Index");
             }
 
-            _context.Attach(Book).State = EntityState.Modified;
-            await _context.SaveChangesAsync();
+            UpdateBookCategories(_context, selectedCategories, bookToUpdate);
+            PopulateAssignedCategoryData(_context, bookToUpdate);
 
-            return RedirectToPage("./Index");
+          
+            var authors = await _context.Author
+                .Select(a => new
+                {
+                    ID = a.ID,
+                    FullName = a.FirstName + " " + a.LastName
+                })
+                .AsNoTracking()
+                .ToListAsync();
+
+            var publishers = await _context.Publisher
+                .AsNoTracking()
+                .ToListAsync();
+
+            ViewData["AuthorID"] = new SelectList(authors, "ID", "FullName", bookToUpdate.AuthorID);
+            ViewData["PublisherID"] = new SelectList(publishers, "ID", "PublisherName", bookToUpdate.PublisherID);
+
+            return Page();
         }
+
     }
+
 }
