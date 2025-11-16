@@ -1,13 +1,15 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Matei_Alessia_Lab2.Data;
+using Matei_Alessia_Lab2.Models;
+using Matei_Alessia_Lab2.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Matei_Alessia_Lab2.Data;
-using Matei_Alessia_Lab2.Models;
 using System.Linq;
-using Matei_Alessia_Lab2.Models;
 
 namespace Matei_Alessia_Lab2.Pages.Books
 {
+    [Authorize(Roles = "Admin")]
     public class CreateModel : BookCategoriesPageModel
     {
         private readonly Matei_Alessia_Lab2Context _context;
